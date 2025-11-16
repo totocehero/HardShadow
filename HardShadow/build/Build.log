@@ -1,0 +1,12 @@
+========================================== 
+  HARD_SHADOW DRIVER BUILD (NuGet WDK)     
+========================================== 
+--- CONFIGURATION WDK --- 
+INCLUDE = C:\Users\Administrator\.nuget\packages\microsoft.windows.wdk.x64\10.0.26100.6584\c\Include\10.0.26100.0\km;C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Tools\MSVC\14.44.35207\include;C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Tools\MSVC\14.44.35207\ATLMFC\include;C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Auxiliary\VS\include;C:\Program Files (x86)\Windows Kits\10\include\10.0.26100.0\ucrt;C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\um;C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\shared;C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\winrt;C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\cppwinrt 
+LIB     = C:\Users\Administrator\.nuget\packages\microsoft.windows.wdk.x64\10.0.26100.6584\c\Lib\10.0.26100.0\km\x64;C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Tools\MSVC\14.44.35207\ATLMFC\lib\x64;C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Tools\MSVC\14.44.35207\lib\x64;C:\Program Files (x86)\Windows Kits\10\lib\10.0.26100.0\ucrt\x64;C:\Program Files (x86)\Windows Kits\10\\lib\10.0.26100.0\\um\x64     
+--- COMPILATION OUTPUT --- 
+HardShadow.c
+--- LINKER OUTPUT --- 
+============================ 
+ BUILD TERMINE : HardShadow.sys 
+============================ 

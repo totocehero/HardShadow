@@ -1,0 +1,34 @@
+[Version]
+Signature="$WINDOWS NT$"
+ClassGUID={4d36e967-e325-11ce-bfc1-08002be10318}
+Provider=%ManufacturerName%
+DriverVer=11/14/2025,1.0.0.0
+
+[Manufacturer]
+%ManufacturerName%=HardShadow,NTamd64
+
+[HardShadow.NTamd64]
+%HardShadowDesc%=HardShadow_Install, HardShadow.sys
+
+[HardShadow_Install]
+CopyFiles=HardShadow.Copy
+
+[HardShadow_Install.Services]
+AddService=HardShadow,0x00000002,HardShadow_Service
+
+[HardShadow_Service]
+DisplayName=%HardShadowDesc%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\HardShadow.sys
+
+[HardShadow.Copy]
+HardShadow.sys
+
+[DestinationDirs]
+HardShadow.Copy=12
+
+[Strings]
+ManufacturerName="HardShadow Labs"
+HardShadowDesc="HardShadow Process Blocker"
