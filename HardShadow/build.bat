@@ -1,63 +1,110 @@
 @echo off
-setlocal enableextensions enabledelayedexpansion
-set BUILD_DIR=build\
-set LOGFILE=%BUILD_DIR%Build.log
+setlocal enabledelayedexpansion
 
-md %BUILD_DIR%
+echo ========================================== 
+echo   HARD_SHADOW DRIVER BUILD (WDK Local)     
+echo ========================================== 
 
-echo ========================================== > %LOGFILE%
-echo   HARD_SHADOW DRIVER BUILD (NuGet WDK)     >> %LOGFILE%
-echo ========================================== >> %LOGFILE%
+REM ========================================
+REM CONFIGURATION WDK LOCAL
+REM ========================================
 
+set "WDK_VERSION=10.0.22621.0"
+set "MSVC_VERSION=14.40.33807"
+
+set "WDK_ROOT=C:\Program Files (x86)\Windows Kits\10"
+set "MSVC_ROOT=C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\%MSVC_VERSION%"
+
+REM Chemins d'inclusion
+set "WDK_INC=%WDK_ROOT%\Include\%WDK_VERSION%"
+set "INCLUDE=%WDK_INC%\km;%MSVC_ROOT%\include;%WDK_INC%\shared;%WDK_INC%\ucrt"
+
+REM Chemins de bibliotheques
+set "WDK_LIB=%WDK_ROOT%\Lib\%WDK_VERSION%"
+set "LIB=%WDK_LIB%\km\x64;%MSVC_ROOT%\lib\x64;%WDK_LIB%\ucrt\x64"
+
+echo --- CONFIGURATION WDK --- 
+echo INCLUDE = %INCLUDE% 
+echo LIB     = %LIB%     
 echo.
-echo [INFO] Création du log : %LOGFILE%
 
-echo --- CONFIGURATION WDK --- >> %LOGFILE%
+REM ========================================
+REM COMPILATION
+REM ========================================
 
-set WDKBASE=C:\Users\Administrator\.nuget\packages\microsoft.windows.wdk.x64\10.0.26100.6584\c
+echo --- COMPILATION OUTPUT --- 
 
-set INCLUDE=%WDKBASE%\Include\10.0.26100.0\km;%INCLUDE%
-set LIB=%WDKBASE%\Lib\10.0.26100.0\km\x64;%LIB%
+cl.exe /c ^
+    /D_AMD64_ ^
+    /DAMD64 ^
+    /D_WIN64 ^
+    /DSTD_CALL ^
+    /DDEPRECATE_DDK_FUNCTIONS=1 ^
+    /DMSC_NOOPT ^
+    /DNTDDI_VERSION=NTDDI_WIN10_CO ^
+    /D_WIN32_WINNT=0x0A00 ^
+    /DWINVER=0x0A00 ^
+    /DWINNT=1 ^
+    /DNTVERSION=0x0A00 ^
+    /kernel ^
+    /Zp8 ^
+    /Gy ^
+    /W3 ^
+    /Gz ^
+    /Gm- ^
+    /Zc:wchar_t- ^
+    /Zc:inline ^
+    /fp:precise ^
+    /GS ^
+    /Zc:forScope ^
+    /GR- ^
+    /analyze- ^
+    /errorReport:queue ^
+    /Fo"build\HardShadow.obj" ^
+    /Fd"build\HardShadow.pdb" ^
+    HardShadow.c
 
-echo INCLUDE = %INCLUDE% >> %LOGFILE%
-echo LIB     = %LIB%     >> %LOGFILE%
-
-echo [INFO] Compilation...
-echo --- COMPILATION OUTPUT --- >> %LOGFILE%
-
-cl.exe /nologo /W3 /EHsc ^
-    /D_AMD64_ /D_WIN64 /DDEBUG ^
-    /I "%WDKBASE%\Include\10.0.26100.0\km" ^
-    /Fa"%BUILD_DIR%HardShadow.asm" ^
-    /Fo"%BUILD_DIR%HardShadow.obj" ^
-    /c HardShadow.c >> %LOGFILE% 2>&1
-
-if %errorlevel% neq 0 (
-    echo [ERREUR] Compilation échouée. Voir Build.log
+if %ERRORLEVEL% NEQ 0 (
+    echo.
+    echo ====================================
+    echo [ERREUR] Compilation echouee
+    echo ====================================
+    pause
     exit /b 1
 )
 
 echo.
-echo [INFO] Link du driver...
-echo --- LINKER OUTPUT --- >> %LOGFILE%
+echo --- LINK OUTPUT --- 
 
-link.exe /nologo /driver /subsystem:native /nodefaultlib ^
-    /entry:DriverEntry ^
-    /out:"%BUILD_DIR%HardShadow.sys" ^
-    "%BUILD_DIR%HardShadow.obj" ^
-    ntoskrnl.lib hal.lib >> %LOGFILE% 2>&1
+link.exe ^
+    /DRIVER ^
+    /NOLOGO ^
+    /SUBSYSTEM:NATIVE ^
+    /MACHINE:X64 ^
+    /ENTRY:DriverEntry ^
+    /OUT:"build\HardShadow.sys" ^
+    /PDB:"build\HardShadow.pdb" ^
+    /LIBPATH:"%WDK_LIB%\km\x64" ^
+    /LIBPATH:"%MSVC_ROOT%\lib\x64" ^
+    ntoskrnl.lib ^
+    hal.lib ^
+    wdmsec.lib ^
+    build\HardShadow.obj
 
-if %errorlevel% neq 0 (
-    echo [ERREUR] Link échoué. Voir Build.log
+if %ERRORLEVEL% NEQ 0 (
+    echo.
+    echo ====================================
+    echo [ERREUR] Link echoue
+    echo ====================================
+    pause
     exit /b 1
 )
 
 echo.
-echo ============================ >> %LOGFILE%
-echo  BUILD TERMINE : HardShadow.sys >> %LOGFILE%
-echo ============================ >> %LOGFILE%
+echo ====================================
+echo [SUCCES] Driver compile avec succes
+echo ====================================
+echo Fichier: build\HardShadow.sys
+echo.
 
-echo [OK] Driver généré : HardShadow.sys
-echo [OK] Log complet : %LOGFILE%
-
-exit /b 0
+pause

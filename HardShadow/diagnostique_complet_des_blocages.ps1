@@ -1,71 +1,109 @@
-# DIAGNOSTIC COMPLET DES BLOCAGES DE DRIVER
+# DIAGNOSTIC ULTRA-COMPLET POST-REBOOT
 # Executer en PowerShell ADMINISTRATEUR
 
-Write-Host "=== DIAGNOSTIC COMPLET ===" -ForegroundColor Cyan
+Write-Host "=== DIAGNOSTIC ULTRA-COMPLET ===" -ForegroundColor Cyan
 
-# 1. Memory Integrity (HVCI)
-Write-Host "`n[1] Memory Integrity (HVCI):" -ForegroundColor Yellow
-$hvci = Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity" -Name "Enabled" -ErrorAction SilentlyContinue
-if ($hvci -and $hvci.Enabled -eq 1) {
-    Write-Host "  [X] ACTIVE - DESACTIVEZ-LE!" -ForegroundColor Red
-} else {
-    Write-Host "  [OK] Desactive" -ForegroundColor Green
-}
+# 1. Memory Integrity (HVCI) - Verification approfondie
+Write-Host "`n[1] Memory Integrity (HVCI) - Verification multi-points:" -ForegroundColor Yellow
 
-# 2. VBS (Virtualization Based Security)
-Write-Host "`n[2] Virtualization Based Security:" -ForegroundColor Yellow
-$vbs = Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard" -Name "EnableVirtualizationBasedSecurity" -ErrorAction SilentlyContinue
-if ($vbs -and $vbs.EnableVirtualizationBasedSecurity -eq 1) {
-    Write-Host "  [!] ACTIVE" -ForegroundColor Yellow
-} else {
-    Write-Host "  [OK] Desactive" -ForegroundColor Green
-}
+# Point A : Registre
+$hvciReg = Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity" -Name "Enabled" -ErrorAction SilentlyContinue
+Write-Host "  Registre Enabled: $($hvciReg.Enabled)" -ForegroundColor $(if ($hvciReg.Enabled -eq 0) { "Green" } else { "Red" })
 
-# 3. Secure Boot
-Write-Host "`n[3] Secure Boot:" -ForegroundColor Yellow
+# Point B : WMI
 try {
-    $sb = Confirm-SecureBootUEFI
-    if ($sb) {
-        Write-Host "  [!] ACTIVE" -ForegroundColor Yellow
-    } else {
-        Write-Host "  [OK] Desactive" -ForegroundColor Green
+    $hvciStatus = Get-CimInstance -ClassName Win32_DeviceGuard -Namespace root\Microsoft\Windows\DeviceGuard -ErrorAction SilentlyContinue
+    if ($hvciStatus) {
+        Write-Host "  SecurityServicesRunning: $($hvciStatus.SecurityServicesRunning)" -ForegroundColor Cyan
+        Write-Host "  VirtualizationBasedSecurityStatus: $($hvciStatus.VirtualizationBasedSecurityStatus)" -ForegroundColor Cyan
+        
+        if ($hvciStatus.SecurityServicesRunning -contains 2) {
+            Write-Host "  [X] HVCI est TOUJOURS ACTIF en memoire!" -ForegroundColor Red
+        } else {
+            Write-Host "  [OK] HVCI inactif en memoire" -ForegroundColor Green
+        }
     }
 } catch {
-    Write-Host "  [OK] Non supporte ou desactive" -ForegroundColor Green
+    Write-Host "  Impossible de verifier WMI DeviceGuard" -ForegroundColor Yellow
 }
 
-# 4. Test Signing
-Write-Host "`n[4] Test Signing:" -ForegroundColor Yellow
-$testSigning = bcdedit /enum | Select-String -Pattern "testsigning.*Yes"
-if ($testSigning) {
-    Write-Host "  [OK] Active" -ForegroundColor Green
+# Point C : msinfo32 suggestion
+Write-Host "  Verification manuelle: msinfo32 > Résumé système > Sécurité basée sur la virtualisation" -ForegroundColor Cyan
+
+# 2. Credential Guard
+Write-Host "`n[2] Credential Guard:" -ForegroundColor Yellow
+$credGuard = Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Lsa" -Name "LsaCfgFlags" -ErrorAction SilentlyContinue
+if ($credGuard -and $credGuard.LsaCfgFlags -ne 0) {
+    Write-Host "  [!] ACTIVE (LsaCfgFlags: $($credGuard.LsaCfgFlags))" -ForegroundColor Yellow
+    Write-Host "      Pour desactiver: Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name 'LsaCfgFlags' -Value 0" -ForegroundColor Cyan
 } else {
-    Write-Host "  [X] Inactif" -ForegroundColor Red
-}
-
-# 5. Windows Defender Real-Time Protection
-Write-Host "`n[5] Windows Defender Real-Time:" -ForegroundColor Yellow
-$defender = Get-MpPreference
-if ($defender.DisableRealtimeMonitoring) {
     Write-Host "  [OK] Desactive" -ForegroundColor Green
-} else {
-    Write-Host "  [X] ACTIVE - DESACTIVEZ-LE!" -ForegroundColor Red
 }
 
-# 6. Driver Signature Enforcement
-Write-Host "`n[6] Driver Signature Enforcement:" -ForegroundColor Yellow
-$dse = bcdedit /enum | Select-String -Pattern "nointegritychecks"
-if ($dse) {
-    Write-Host "  [OK] Desactive" -ForegroundColor Green
-} else {
-    Write-Host "  [!] Active (normal avec test-signing)" -ForegroundColor Yellow
+# 3. Device Guard
+Write-Host "`n[3] Device Guard Policy:" -ForegroundColor Yellow
+$dgPolicy = Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard" -ErrorAction SilentlyContinue
+if ($dgPolicy) {
+    Write-Host "  EnableVirtualizationBasedSecurity: $($dgPolicy.EnableVirtualizationBasedSecurity)" -ForegroundColor Cyan
+    Write-Host "  RequirePlatformSecurityFeatures: $($dgPolicy.RequirePlatformSecurityFeatures)" -ForegroundColor Cyan
 }
+
+# 4. Code Integrity Policy
+Write-Host "`n[4] Code Integrity Policies:" -ForegroundColor Yellow
+$ciPolicies = Get-ChildItem "C:\Windows\System32\CodeIntegrity\SIPolicy.p7b" -ErrorAction SilentlyContinue
+if ($ciPolicies) {
+    Write-Host "  [!] Politique de Code Integrity detectee!" -ForegroundColor Red
+    Write-Host "      Fichier: $($ciPolicies.FullName)" -ForegroundColor Yellow
+} else {
+    Write-Host "  [OK] Aucune politique CI detectee" -ForegroundColor Green
+}
+
+# 5. Driver Signature
+Write-Host "`n[5] Signature du driver:" -ForegroundColor Yellow
+$driverPath = "C:\Windows\System32\drivers\HardShadow.sys"
+if (Test-Path $driverPath) {
+    $sig = Get-AuthenticodeSignature $driverPath
+    Write-Host "  Status: $($sig.Status)" -ForegroundColor $(if ($sig.Status -eq "Valid") { "Green" } else { "Red" })
+    Write-Host "  Signer: $($sig.SignerCertificate.Subject)" -ForegroundColor Cyan
+} else {
+    Write-Host "  [X] Driver absent!" -ForegroundColor Red
+}
+
+# 6. Test Signing
+Write-Host "`n[6] Test Signing:" -ForegroundColor Yellow
+$ts = bcdedit /enum | Select-String "testsigning"
+Write-Host "  $ts" -ForegroundColor Cyan
+
+# 7. Permissions du fichier
+Write-Host "`n[7] Permissions du driver:" -ForegroundColor Yellow
+if (Test-Path $driverPath) {
+    $acl = Get-Acl $driverPath
+    Write-Host "  Proprietaire: $($acl.Owner)" -ForegroundColor Cyan
+    Write-Host "  Acces SYSTEM: $(($acl.Access | Where-Object { $_.IdentityReference -like '*SYSTEM*' }).FileSystemRights)" -ForegroundColor Cyan
+}
+
+# 8. Logs evenements detailles
+Write-Host "`n[8] Derniers logs kernel (tous types):" -ForegroundColor Yellow
+Get-WinEvent -LogName System -MaxEvents 100 | 
+    Where-Object { 
+        $_.TimeCreated -gt (Get-Date).AddMinutes(-5) -and
+        ($_.Message -like "*HardShadow*" -or 
+         $_.Message -like "*driver*" -or 
+         $_.ProviderName -eq "Microsoft-Windows-Kernel-General" -or
+         $_.Id -eq 219)
+    } | 
+    Select-Object -First 10 |
+    Format-Table TimeCreated, Id, ProviderName, Message -Wrap
+
+# 9. Apparmor / antivirus tiers
+Write-Host "`n[9] Antivirus actifs:" -ForegroundColor Yellow
+Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntivirusProduct -ErrorAction SilentlyContinue | 
+    Format-Table displayName, productState
 
 Write-Host "`n=== RECOMMANDATIONS ===" -ForegroundColor Cyan
-Write-Host "Si Memory Integrity est ACTIVE:" -ForegroundColor Yellow
-Write-Host "  1. Securite Windows > Securite des appareils > Isolation du noyau" -ForegroundColor White
-Write-Host "  2. Desactiver 'Integrite de la memoire'" -ForegroundColor White
-Write-Host "  3. Redemarrer Windows" -ForegroundColor White
-Write-Host "  4. Relancer le chargement du driver" -ForegroundColor White
+Write-Host "Si HVCI est toujours actif en memoire (SecurityServicesRunning contient 2):" -ForegroundColor Yellow
+Write-Host "  1. Ouvrez 'msinfo32' et verifiez 'Securite basee sur la virtualisation'" -ForegroundColor White
+Write-Host "  2. Dans le BIOS, desactivez 'Intel VT-x' ou 'AMD-V' temporairement" -ForegroundColor White
+Write-Host "  3. Ou utilisez: Disable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-Hypervisor" -ForegroundColor White
 
 pause
